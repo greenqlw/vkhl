@@ -15,7 +15,7 @@ const DEFAULT={
   {id:'m1',date:'2026-11-20',time:'18:00',home:'t1',away:'t2',hs:4,as:2,ot:false,status:'final'},
   {id:'m2',date:'2026-11-22',time:'17:00',home:'t3',away:'t4',hs:3,as:2,ot:true,status:'final'},
   {id:'m3',date:'2026-11-25',time:'19:00',home:'t5',away:'t6',hs:1,as:5,ot:false,status:'final'},
-  {id:'m4',date:'2026-11-28',time:'18:30',home:'t2',away:'t3',hs:2,as:3,ot:false,status:'final'},
+  {id:'m4',date:'2026-11-28',time:'18:30',home:'t2',away:'t3',hs:2,as:3,ot:false,res:'so',status:'final'},
   {id:'m5',date:'2026-12-06',time:'18:00',home:'t4',away:'t1',hs:'',as:'',ot:false,status:'scheduled'},
   {id:'m6',date:'2026-12-08',time:'19:00',home:'t6',away:'t3',hs:'',as:'',ot:false,status:'scheduled'},
   {id:'m7',date:'2026-12-10',time:'17:30',home:'t2',away:'t5',hs:'',as:'',ot:false,status:'scheduled'}],
@@ -32,8 +32,10 @@ let D=load();
 function norm(s){
  if(!s.divisions){s.divisions=JSON.parse(JSON.stringify(DEFAULT.divisions));s.teams.forEach(t=>{const d=DEFAULT.teams.find(x=>x.id===t.id);if(d&&!t.division)t.division=d.division})}
  s.teams.forEach(t=>{if(t.logo===undefined)t.logo='';if(t.division===undefined)t.division=''});
+ (s.matches||[]).forEach(m=>{if(!m.res)m.res=m.ot?'ot':'reg'});
+ if(!s.table||!Array.isArray(s.table.rows))s.table={mode:'auto',rows:[]};
  return s}
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.teams)return norm(s)}catch(e){}return JSON.parse(JSON.stringify(DEFAULT))}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.teams)return norm(s)}catch(e){}return norm(JSON.parse(JSON.stringify(DEFAULT)))}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D));toast()}catch(e){toast('Не удалось сохранить: память браузера заполнена')}}
 function toast(t='Сохранено'){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1400)}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -46,16 +48,29 @@ const mark=(t,s=22)=>safeImg(t.logo)?`<img class="lg" src="${esc(t.logo)}" alt="
 const fdate=d=>{if(!d)return'';const x=new Date(d+'T00:00');return isNaN(x)?d:x.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})};
 
 /* ============ ТУРНИРНАЯ ТАБЛИЦА ============ */
-function standings(){
- const r={};D.teams.forEach(t=>r[t.id]={id:t.id,gp:0,w:0,ow:0,ol:0,l:0,gf:0,ga:0,pts:0});
+const ZERO=()=>({gp:0,w:0,ow:0,sw:0,l:0,ol:0,sl:0,gd:0,pts:0});
+const resOf=m=>m.res||(m.ot?'ot':'reg');
+function autoStandings(){
+ const r={};D.teams.forEach(t=>r[t.id]={id:t.id,...ZERO(),gf:0,ga:0});
  D.matches.filter(m=>m.status==='final'&&r[m.home]&&r[m.away]).forEach(m=>{
   const h=+m.hs||0,a=+m.as||0,H=r[m.home],A=r[m.away];
   H.gp++;A.gp++;H.gf+=h;H.ga+=a;A.gf+=a;A.ga+=h;
   if(h===a)return;
-  const [W,L]=h>a?[H,A]:[A,H];
-  if(m.ot){W.ow++;W.pts+=2;L.ol++;L.pts+=1}else{W.w++;W.pts+=3;L.l++}
+  const [W,L]=h>a?[H,A]:[A,H],x=resOf(m);
+  if(x==='so'){W.sw++;W.pts+=2;L.sl++;L.pts+=1}
+  else if(x==='ot'){W.ow++;W.pts+=2;L.ol++;L.pts+=1}
+  else{W.w++;W.pts+=3;L.l++}
  });
- return Object.values(r).sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf);
+ return Object.values(r).map(x=>({...x,gd:x.gf-x.ga})).sort((a,b)=>b.pts-a.pts||b.gd-a.gd||b.gf-a.gf);
+}
+function syncTable(){
+ const ids=new Set(D.teams.map(t=>t.id));
+ D.table.rows=D.table.rows.filter(r=>ids.has(r.id));
+ D.teams.forEach(t=>{if(!D.table.rows.some(r=>r.id===t.id))D.table.rows.push({id:t.id,...ZERO()})});
+}
+function standings(){
+ if(D.table.mode==='manual'){syncTable();return D.table.rows}
+ return autoStandings();
 }
 
 /* ============ ВИДЫ ============ */
@@ -66,12 +81,13 @@ function matchRow(m){
  <div class="t">${mark(h,26)}${esc(h.name)}</div>
  <div class="score">${fin?`${esc(m.hs)} : ${esc(m.as)}`:'— : —'}</div>
  <div class="t r">${esc(a.name)}${mark(a,26)}</div>
- <div class="st"><span class="badge ${fin?'fin':''}">${fin?(m.ot?'Финал, ОТ/Б':'Завершён'):'Анонс'}</span></div></div>`;
+ <div class="st"><span class="badge ${fin?'fin':''}">${fin?({ot:'Завершён, ОТ',so:'Завершён, Б'}[resOf(m)]||'Завершён'):'Анонс'}</span></div></div>`;
 }
+const gdf=n=>{n=+n||0;return n>0?'+'+n:String(n)};
 function table(full,list){
  const rows=(list||standings()).map((r,i)=>{const t=T(r.id);
-  return `<tr><td>${i+1}</td><td class="l"><span class="team" style="gap:8px">${mark(t)}<b>${esc(t.name)}</b></span></td><td>${r.gp}</td>${full?`<td>${r.w}</td><td>${r.ow}</td><td>${r.ol}</td><td>${r.l}</td>`:''}<td>${r.gf}–${r.ga}</td><td class="pts">${r.pts}</td></tr>`}).join('');
- return `<div class="tbl"><table><thead><tr><th>#</th><th class="l">Команда</th><th>И</th>${full?'<th>В</th><th>ВО</th><th>ПО</th><th>П</th>':''}<th>Ш</th><th>О</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<tr><td>${i+1}</td><td class="l"><span class="team" style="gap:8px">${mark(t)}<b>${esc(t.name)}</b></span></td><td>${r.gp}</td>${full?`<td>${r.w}</td><td>${r.ow}</td><td>${r.sw}</td><td>${r.l}</td><td>${r.ol}</td><td>${r.sl}</td>`:''}<td>${gdf(r.gd)}</td><td class="pts">${r.pts}</td></tr>`}).join('');
+ return `<div class="tbl"><table><thead><tr><th>#</th><th class="l">Команда</th><th title="Игры">И</th>${full?'<th title="Выигрыши">В</th><th title="Выигрыши в овертайме">ВО</th><th title="Выигрыши по буллитам">ВБ</th><th title="Проигрыши">П</th><th title="Проигрыши в овертайме">ПО</th><th title="Проигрыши по буллитам">ПБ</th>':''}<th title="Разница шайб">Ш</th><th title="Очки">О</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function newsCard(n){return `<div class="card news"><span class="date">${fdate(n.date)}</span><h3>${esc(n.title)}</h3><p>${esc(n.text)}</p></div>`}
 const sorted=(arr,k,desc)=>[...arr].sort((a,b)=>desc?String(b[k]).localeCompare(String(a[k])):String(a[k]).localeCompare(String(b[k])));
@@ -108,7 +124,7 @@ const views={
    if(none.length)groups.push(['Без дивизиона',none]);
    body=groups.map(([n,l])=>`<h3 class="gh">${esc(n)}</h3>${l.length?table(true,l):'<div class="empty">Нет команд</div>'}`).join('')||'<div class="empty">Нет данных</div>';
   }
-  return `<h2>Турнирная таблица</h2><div class="tabs">${tabs.map(([k,l])=>`<button class="${stTab===k?'on':''}" data-st="${k}">${l}</button>`).join('')}</div><div class="card">${body}<p class="date">И — игры, В — победы, ВО — победы в ОТ, ПО — поражения в ОТ, П — поражения, Ш — шайбы, О — очки (3/2/1/0)</p></div>`;
+  return `<h2>Турнирная таблица</h2><div class="tabs">${tabs.map(([k,l])=>`<button class="${stTab===k?'on':''}" data-st="${k}">${l}</button>`).join('')}</div><div class="card">${body}<p class="date">И — игры, В — выигрыши, ВО — выигрыши в овертайме, ВБ — выигрыши по буллитам, П — проигрыши, ПО — проигрыши в овертайме, ПБ — проигрыши по буллитам, Ш — разница шайб, О — очки${D.table.mode==='auto'?' (авторасчёт: 3 за победу в основное время, 2 за победу в ОТ/по буллитам, 1 за поражение в ОТ/по буллитам)':''}</p></div>`;
  },
  teams(){
   const card=t=>`<div class="card team"><div class="emb" style="background:${safeImg(t.logo)?'transparent':esc(t.color)}">${safeImg(t.logo)?`<img src="${esc(t.logo)}" alt="">`:esc(t.short)}</div><div><b style="font-size:18px">${esc(t.name)}</b><div class="date">${esc(t.city)}</div></div></div>`;
@@ -130,17 +146,30 @@ const teamOpts=()=>D.teams.map(t=>[t.id,t.name]);
 const SCHEMA={
  teams:{title:'Команды',fields:[['name','Название','text'],['city','Город','text'],['short','Сокращение (3 буквы)','text'],['color','Цвет','color'],['division','Дивизион','div'],['logo','Логотип','logo']],row:t=>`${mark(t,26)} <b>${esc(t.name)}</b> <span class="date">${esc(t.city)}${DV(t.division)?' · '+esc(CONF[DV(t.division).conf])+' · '+esc(DV(t.division).name):''}</span>`,def:()=>({color:'#e63946',division:'',logo:''})},
  divisions:{title:'Дивизионы',fields:[['name','Название дивизиона','text'],['conf','Конференция','sel',[['west','Запад'],['east','Восток']]]],row:d=>`<b>${esc(d.name)}</b> <span class="badge">${CONF[d.conf]||''}</span> <span class="date">команд: ${D.teams.filter(t=>t.division===d.id).length}</span>`,def:()=>({conf:'west'})},
- matches:{title:'Матчи',fields:[['date','Дата','date'],['time','Время','time'],['home','Хозяева','team'],['away','Гости','team'],['status','Статус','sel',[['scheduled','Анонс'],['final','Завершён']]],['hs','Голы хозяев','number'],['as','Голы гостей','number'],['ot','Овертайм / буллиты','sel',[[false,'Нет'],[true,'Да']]]],row:m=>`<span class="date">${fdate(m.date)}</span> ${esc(T(m.home).short)} ${m.status==='final'?esc(m.hs)+':'+esc(m.as):'vs'} ${esc(T(m.away).short)}`,def:()=>({time:'18:00',status:'scheduled',ot:false,date:new Date().toISOString().slice(0,10)})},
+ matches:{title:'Матчи',fields:[['date','Дата','date'],['time','Время','time'],['home','Хозяева','team'],['away','Гости','team'],['status','Статус','sel',[['scheduled','Анонс'],['final','Завершён']]],['hs','Голы хозяев','number'],['as','Голы гостей','number'],['res','Как закончился','sel',[['reg','Основное время'],['ot','Овертайм'],['so','Буллиты']]]],row:m=>`<span class="date">${fdate(m.date)}</span> ${esc(T(m.home).short)} ${m.status==='final'?esc(m.hs)+':'+esc(m.as):'vs'} ${esc(T(m.away).short)}`,def:()=>({time:'18:00',status:'scheduled',res:'reg',date:new Date().toISOString().slice(0,10)})},
  news:{title:'Новости',fields:[['date','Дата','date'],['title','Заголовок','text'],['text','Текст','area']],row:n=>`<span class="date">${fdate(n.date)}</span> <b>${esc(n.title)}</b>`,def:()=>({date:new Date().toISOString().slice(0,10)})},
  players:{title:'Игроки',fields:[['name','Имя','text'],['team','Клуб','team'],['pos','Позиция','sel',[['Нап','Нападающий'],['Защ','Защитник'],['Врт','Вратарь']]],['num','Номер','number'],['gp','Игры','number'],['g','Голы','number'],['a','Передачи','number']],row:p=>`<b>${esc(p.name)}</b> <span class="date">${esc(T(p.team).name)} · №${esc(p.num)}</span>`,def:()=>({pos:'Нап',gp:0,g:0,a:0})}
 };
 let adminTab='teams',authed=sessionStorage.getItem('kvhl_auth')==='1';
 
+function fillFromMatches(){D.table.rows=autoStandings().map(({id,gp,w,ow,sw,l,ol,sl,gd,pts})=>({id,gp,w,ow,sw,l,ol,sl,gd,pts}))}
+function moveRow(i,d){const r=D.table.rows,j=i+d;if(j<0||j>=r.length)return;[r[i],r[j]]=[r[j],r[i]];save();render()}
+function tableAdmin(){
+ const man=D.table.mode==='manual';
+ const head=`<div class="card" style="margin-bottom:12px"><div class="row"><button class="${man?'':'on'}" data-mode="auto">Автоматически по матчам</button><button class="${man?'on':''}" data-mode="manual">Вручную</button></div><p class="date" style="margin-bottom:0">${man?'Значения и порядок команд задаёте вы, изменения сохраняются сразу. Порядок общий: в таблицах конференций и дивизионов команды идут в том же порядке.':'Таблица считается по завершённым матчам (3 / 2 / 1 / 0 очков). Чтобы править значения и порядок команд, перейдите в ручной режим.'}</p></div>`;
+ if(!man)return head+`<div class="card"><button class="pri" data-fill>Перейти в ручной режим с текущими значениями</button></div>`;
+ syncTable();
+ const F=['gp','w','ow','sw','l','ol','sl','gd','pts'],L=['И','В','ВО','ВБ','П','ПО','ПБ','Ш','О'];
+ const n=D.table.rows.length;
+ const rows=D.table.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="l"><span class="team" style="gap:8px">${mark(T(r.id))}<b>${esc(T(r.id).name)}</b></span></td>${F.map(f=>`<td><input class="num" type="number" data-ri="${i}" data-f="${f}" value="${esc(r[f])}"></td>`).join('')}<td class="nowrap"><button class="sm" data-up="${i}" ${i?'':'disabled'}>▲</button> <button class="sm" data-down="${i}" ${i<n-1?'':'disabled'}>▼</button></td></tr>`).join('');
+ return head+`<div class="card"><div class="tbl"><table><thead><tr><th>#</th><th class="l">Команда</th>${L.map(x=>`<th>${x}</th>`).join('')}<th>Порядок</th></tr></thead><tbody>${rows}</tbody></table></div><div class="row" style="margin-top:14px"><button data-recalc>Пересчитать И и О по В/ВО/ВБ/П/ПО/ПБ</button><button data-sortpts>Отсортировать по очкам</button><button data-fill>Заполнить из матчей</button></div></div>`;
+}
 function adminView(){
  if(!authed)return `<h2>Вход в админ-панель</h2><div class="card" style="max-width:360px"><label>Пароль</label><input type="password" id="pw" autofocus><div class="row" style="margin-top:12px"><button class="pri" id="login">Войти</button></div><p class="date">Пароль по умолчанию: admin (смените в «Настройках»)</p></div>`;
- const tabs=Object.keys(SCHEMA).map(k=>`<button class="${adminTab===k?'on':''}" data-tab="${k}">${SCHEMA[k].title}</button>`).join('')+`<button class="${adminTab==='settings'?'on':''}" data-tab="settings">Настройки</button><button data-logout style="margin-left:auto">Выйти</button>`;
+ const tabs=Object.keys(SCHEMA).map(k=>`<button class="${adminTab===k?'on':''}" data-tab="${k}">${SCHEMA[k].title}</button>`).join('')+`<button class="${adminTab==='table'?'on':''}" data-tab="table">Таблица</button><button class="${adminTab==='settings'?'on':''}" data-tab="settings">Настройки</button><button data-logout style="margin-left:auto">Выйти</button>`;
  let body='';
- if(adminTab==='settings'){
+ if(adminTab==='table')body=tableAdmin();
+ else if(adminTab==='settings'){
   const s=D.settings;
   body=`<div class="card"><div class="grid g3" style="gap:0 16px">${[['name','Короткое название'],['full','Полное название'],['tagline','Слоган'],['season','Сезон'],['password','Пароль админки']].map(([k,l])=>`<div><label>${l}</label><input data-set="${k}" value="${esc(s[k])}"></div>`).join('')}</div>
   <div class="row" style="margin-top:16px"><button class="pri" id="saveset">Сохранить</button><button id="exp">⬇ Экспорт данных (JSON)</button><label class="btn" style="margin:0;color:var(--text)">⬆ Импорт<input type="file" id="imp" accept=".json" hidden></label><button class="del" id="reset">Сбросить к демо-данным</button></div>
@@ -186,10 +215,17 @@ function bindAdmin(){
  $('[data-add]')?.addEventListener('click',()=>openForm(adminTab));
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openForm(adminTab,D[adminTab].find(i=>i.id===b.dataset.edit)));
  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Удалить запись?')){D[adminTab]=D[adminTab].filter(i=>i.id!==b.dataset.del);if(adminTab==='divisions')D.teams.forEach(t=>{if(t.division===b.dataset.del)t.division=''});if(adminTab==='teams'){D.matches=D.matches.filter(m=>m.home!==b.dataset.del&&m.away!==b.dataset.del);D.players=D.players.filter(p=>p.team!==b.dataset.del)}save();render()}});
+ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{D.table.mode=b.dataset.mode;if(D.table.mode==='manual'&&!D.table.rows.length)fillFromMatches();save();render()});
+ document.querySelectorAll('[data-fill]').forEach(b=>b.onclick=()=>{if(D.table.mode==='manual'&&!confirm('Заменить значения в таблице расчётом по матчам?'))return;fillFromMatches();D.table.mode='manual';save();render()});
+ document.querySelectorAll('[data-ri]').forEach(i=>i.onchange=()=>{D.table.rows[+i.dataset.ri][i.dataset.f]=+i.value||0;save()});
+ document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>moveRow(+b.dataset.up,-1));
+ document.querySelectorAll('[data-down]').forEach(b=>b.onclick=()=>moveRow(+b.dataset.down,1));
+ $('[data-recalc]')?.addEventListener('click',()=>{D.table.rows.forEach(r=>{r.gp=r.w+r.ow+r.sw+r.l+r.ol+r.sl;r.pts=3*r.w+2*(r.ow+r.sw)+r.ol+r.sl});save();render()});
+ $('[data-sortpts]')?.addEventListener('click',()=>{D.table.rows.sort((a,b)=>b.pts-a.pts||b.gd-a.gd);save();render()});
  $('#saveset')?.addEventListener('click',()=>{document.querySelectorAll('[data-set]').forEach(i=>D.settings[i.dataset.set]=i.value);save();render()});
  $('#exp')?.addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,2)],{type:'application/json'}));a.download='data.json';a.click()});
  $('#imp')?.addEventListener('change',e=>{const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j.teams)throw 0;D=norm(j);save();render()}catch{toast('Неверный файл')}};r.readAsText(e.target.files[0])});
- $('#reset')?.addEventListener('click',()=>{if(confirm('Все данные будут заменены демо-данными. Продолжить?')){D=JSON.parse(JSON.stringify(DEFAULT));save();render()}});
+ $('#reset')?.addEventListener('click',()=>{if(confirm('Все данные будут заменены демо-данными. Продолжить?')){D=norm(JSON.parse(JSON.stringify(DEFAULT)));save();render()}});
 }
 
 /* ============ РОУТЕР ============ */
