@@ -3,13 +3,14 @@ const KEY='kvhl_data_v1';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const DEFAULT={
  settings:{name:'КВХЛ',full:'Хоккейная лига',tagline:'Хоккей — это наша страсть',season:'Сезон 2026/27',password:'admin'},
+ divisions:[{id:'d1',name:'Чуй',conf:'west'},{id:'d2',name:'Тянь-Шань',conf:'east'}],
  teams:[
-  {id:'t1',name:'Барс',city:'Бишкек',short:'БАР',color:'#e63946'},
-  {id:'t2',name:'Снежные барсы',city:'Каракол',short:'СНБ',color:'#4cc9f0'},
-  {id:'t3',name:'Тулпар',city:'Ош',short:'ТУЛ',color:'#2ecc71'},
-  {id:'t4',name:'Алатау',city:'Токмок',short:'АЛА',color:'#f4a261'},
-  {id:'t5',name:'Иссык-Куль',city:'Чолпон-Ата',short:'ИКУ',color:'#4361ee'},
-  {id:'t6',name:'Ала-Тоо',city:'Нарын',short:'АЛТ',color:'#9b5de5'}],
+  {id:'t1',name:'Барс',city:'Бишкек',short:'БАР',color:'#e63946',division:'d1',logo:''},
+  {id:'t2',name:'Снежные барсы',city:'Каракол',short:'СНБ',color:'#4cc9f0',division:'d2',logo:''},
+  {id:'t3',name:'Тулпар',city:'Ош',short:'ТУЛ',color:'#2ecc71',division:'d2',logo:''},
+  {id:'t4',name:'Алатау',city:'Токмок',short:'АЛА',color:'#f4a261',division:'d1',logo:''},
+  {id:'t5',name:'Иссык-Куль',city:'Чолпон-Ата',short:'ИКУ',color:'#4361ee',division:'d2',logo:''},
+  {id:'t6',name:'Ала-Тоо',city:'Нарын',short:'АЛТ',color:'#9b5de5',division:'d1',logo:''}],
  matches:[
   {id:'m1',date:'2026-11-20',time:'18:00',home:'t1',away:'t2',hs:4,as:2,ot:false,status:'final'},
   {id:'m2',date:'2026-11-22',time:'17:00',home:'t3',away:'t4',hs:3,as:2,ot:true,status:'final'},
@@ -28,11 +29,20 @@ const DEFAULT={
   {id:'p4',name:'Данияр Омуров',team:'t2',pos:'Нап',num:11,gp:4,g:4,a:1}]
 };
 let D=load();
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.teams)return s}catch(e){}return JSON.parse(JSON.stringify(DEFAULT))}
-function save(){localStorage.setItem(KEY,JSON.stringify(D));toast()}
+function norm(s){
+ if(!s.divisions){s.divisions=JSON.parse(JSON.stringify(DEFAULT.divisions));s.teams.forEach(t=>{const d=DEFAULT.teams.find(x=>x.id===t.id);if(d&&!t.division)t.division=d.division})}
+ s.teams.forEach(t=>{if(t.logo===undefined)t.logo='';if(t.division===undefined)t.division=''});
+ return s}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.teams)return norm(s)}catch(e){}return JSON.parse(JSON.stringify(DEFAULT))}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D));toast()}catch(e){toast('Не удалось сохранить: память браузера заполнена')}}
 function toast(t='Сохранено'){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1400)}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const T=id=>D.teams.find(t=>t.id===id)||{name:'—',short:'—',color:'#555',city:''};
+const CONF={west:'Запад',east:'Восток'};
+const DV=id=>D.divisions.find(d=>d.id===id);
+const confOf=id=>DV(T(id).division)?.conf||'';
+const safeImg=u=>/^data:image\/(png|jpeg|webp|gif);base64,/.test(u||'')?u:'';
+const mark=(t,s=22)=>safeImg(t.logo)?`<img class="lg" src="${esc(t.logo)}" alt="" style="width:${s}px;height:${s}px">`:dot(t.color);
 const fdate=d=>{if(!d)return'';const x=new Date(d+'T00:00');return isNaN(x)?d:x.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})};
 
 /* ============ ТУРНИРНАЯ ТАБЛИЦА ============ */
@@ -53,19 +63,20 @@ const dot=c=>`<span class="dot" style="background:${esc(c)}"></span>`;
 function matchRow(m){
  const h=T(m.home),a=T(m.away),fin=m.status==='final';
  return `<div class="match"><div class="date">${fdate(m.date)}<br>${esc(m.time)}</div>
- <div class="t">${dot(h.color)}${esc(h.name)}</div>
+ <div class="t">${mark(h,26)}${esc(h.name)}</div>
  <div class="score">${fin?`${esc(m.hs)} : ${esc(m.as)}`:'— : —'}</div>
- <div class="t r">${esc(a.name)}${dot(a.color)}</div>
+ <div class="t r">${esc(a.name)}${mark(a,26)}</div>
  <div class="st"><span class="badge ${fin?'fin':''}">${fin?(m.ot?'Финал, ОТ/Б':'Завершён'):'Анонс'}</span></div></div>`;
 }
-function table(full){
- const rows=standings().map((r,i)=>{const t=T(r.id);
-  return `<tr><td>${i+1}</td><td class="l"><span class="team" style="gap:8px">${dot(t.color)}<b>${esc(t.name)}</b></span></td><td>${r.gp}</td>${full?`<td>${r.w}</td><td>${r.ow}</td><td>${r.ol}</td><td>${r.l}</td>`:''}<td>${r.gf}–${r.ga}</td><td class="pts">${r.pts}</td></tr>`}).join('');
+function table(full,list){
+ const rows=(list||standings()).map((r,i)=>{const t=T(r.id);
+  return `<tr><td>${i+1}</td><td class="l"><span class="team" style="gap:8px">${mark(t)}<b>${esc(t.name)}</b></span></td><td>${r.gp}</td>${full?`<td>${r.w}</td><td>${r.ow}</td><td>${r.ol}</td><td>${r.l}</td>`:''}<td>${r.gf}–${r.ga}</td><td class="pts">${r.pts}</td></tr>`}).join('');
  return `<div class="tbl"><table><thead><tr><th>#</th><th class="l">Команда</th><th>И</th>${full?'<th>В</th><th>ВО</th><th>ПО</th><th>П</th>':''}<th>Ш</th><th>О</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function newsCard(n){return `<div class="card news"><span class="date">${fdate(n.date)}</span><h3>${esc(n.title)}</h3><p>${esc(n.text)}</p></div>`}
 const sorted=(arr,k,desc)=>[...arr].sort((a,b)=>desc?String(b[k]).localeCompare(String(a[k])):String(a[k]).localeCompare(String(b[k])));
 
+let stTab='all';
 const views={
  home(){
   const up=sorted(D.matches.filter(m=>m.status!=='final'),'date').slice(0,4);
@@ -84,19 +95,41 @@ const views={
   const all=sorted(D.matches,'date',1);
   return `<h2>Календарь и результаты</h2><div class="card" style="padding:4px">${all.map(matchRow).join('')||'<div class="empty">Матчей нет</div>'}</div>`;
  },
- standings(){return `<h2>Турнирная таблица</h2><div class="card">${table(true)}<p class="date">И — игры, В — победы, ВО — победы в ОТ, ПО — поражения в ОТ, П — поражения, Ш — шайбы, О — очки (3/2/1/0)</p></div>`},
- teams(){return `<h2>Клубы</h2><div class="grid g3">${D.teams.map(t=>`<div class="card team"><div class="emb" style="background:${esc(t.color)}">${esc(t.short)}</div><div><b style="font-size:18px">${esc(t.name)}</b><div class="date">${esc(t.city)}</div></div></div>`).join('')}</div>`},
+ standings(){
+  const tabs=[['all','Общая'],['west','Запад'],['east','Восток'],['div','Дивизионы']];
+  const all=standings();
+  let body;
+  if(stTab==='all')body=table(true,all);
+  else if(stTab==='west'||stTab==='east')body=table(true,all.filter(r=>confOf(r.id)===stTab));
+  else{
+   const groups=[];
+   ['west','east'].forEach(c=>D.divisions.filter(d=>d.conf===c).forEach(d=>groups.push([CONF[c]+' · '+d.name,all.filter(r=>T(r.id).division===d.id)])));
+   const none=all.filter(r=>!DV(T(r.id).division));
+   if(none.length)groups.push(['Без дивизиона',none]);
+   body=groups.map(([n,l])=>`<h3 class="gh">${esc(n)}</h3>${l.length?table(true,l):'<div class="empty">Нет команд</div>'}`).join('')||'<div class="empty">Нет данных</div>';
+  }
+  return `<h2>Турнирная таблица</h2><div class="tabs">${tabs.map(([k,l])=>`<button class="${stTab===k?'on':''}" data-st="${k}">${l}</button>`).join('')}</div><div class="card">${body}<p class="date">И — игры, В — победы, ВО — победы в ОТ, ПО — поражения в ОТ, П — поражения, Ш — шайбы, О — очки (3/2/1/0)</p></div>`;
+ },
+ teams(){
+  const card=t=>`<div class="card team"><div class="emb" style="background:${safeImg(t.logo)?'transparent':esc(t.color)}">${safeImg(t.logo)?`<img src="${esc(t.logo)}" alt="">`:esc(t.short)}</div><div><b style="font-size:18px">${esc(t.name)}</b><div class="date">${esc(t.city)}</div></div></div>`;
+  const sec=(n,l)=>l.length?`${n?`<h3 class="gh">${esc(n)}</h3>`:''}<div class="grid g3">${l.map(card).join('')}</div>`:'';
+  let out='';
+  ['west','east'].forEach(c=>D.divisions.filter(d=>d.conf===c).forEach(d=>out+=sec(CONF[c]+' · '+d.name,D.teams.filter(t=>t.division===d.id))));
+  out+=sec(D.divisions.length?'Без дивизиона':'',D.teams.filter(t=>!DV(t.division)));
+  return `<h2>Клубы</h2>${out||'<div class="empty">Команд нет</div>'}`;
+ },
  news(){return `<h2>Новости</h2><div class="grid g3">${sorted(D.news,'date',1).map(newsCard).join('')||'<div class="empty">Нет новостей</div>'}</div>`},
  players(){
   const p=[...D.players].map(x=>({...x,pts:(+x.g||0)+(+x.a||0)})).sort((a,b)=>b.pts-a.pts);
-  return `<h2>Лучшие игроки</h2><div class="card tbl"><table><thead><tr><th>#</th><th class="l">Игрок</th><th class="l">Клуб</th><th>Поз</th><th>И</th><th>Г</th><th>П</th><th>О</th></tr></thead><tbody>${p.map((x,i)=>`<tr><td>${i+1}</td><td class="l"><b>${esc(x.name)}</b> <span class="date">№${esc(x.num)}</span></td><td class="l">${dot(T(x.team).color)} ${esc(T(x.team).name)}</td><td>${esc(x.pos)}</td><td>${esc(x.gp)}</td><td>${esc(x.g)}</td><td>${esc(x.a)}</td><td class="pts">${x.pts}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<h2>Лучшие игроки</h2><div class="card tbl"><table><thead><tr><th>#</th><th class="l">Игрок</th><th class="l">Клуб</th><th>Поз</th><th>И</th><th>Г</th><th>П</th><th>О</th></tr></thead><tbody>${p.map((x,i)=>`<tr><td>${i+1}</td><td class="l"><b>${esc(x.name)}</b> <span class="date">№${esc(x.num)}</span></td><td class="l">${mark(T(x.team))} ${esc(T(x.team).name)}</td><td>${esc(x.pos)}</td><td>${esc(x.gp)}</td><td>${esc(x.g)}</td><td>${esc(x.a)}</td><td class="pts">${x.pts}</td></tr>`).join('')}</tbody></table></div>`;
  }
 };
 
 /* ============ АДМИН-ПАНЕЛЬ ============ */
 const teamOpts=()=>D.teams.map(t=>[t.id,t.name]);
 const SCHEMA={
- teams:{title:'Команды',fields:[['name','Название','text'],['city','Город','text'],['short','Сокращение (3 буквы)','text'],['color','Цвет','color']],row:t=>`${dot(t.color)} <b>${esc(t.name)}</b> <span class="date">${esc(t.city)}</span>`,def:()=>({color:'#e63946'})},
+ teams:{title:'Команды',fields:[['name','Название','text'],['city','Город','text'],['short','Сокращение (3 буквы)','text'],['color','Цвет','color'],['division','Дивизион','div'],['logo','Логотип','logo']],row:t=>`${mark(t,26)} <b>${esc(t.name)}</b> <span class="date">${esc(t.city)}${DV(t.division)?' · '+esc(CONF[DV(t.division).conf])+' · '+esc(DV(t.division).name):''}</span>`,def:()=>({color:'#e63946',division:'',logo:''})},
+ divisions:{title:'Дивизионы',fields:[['name','Название дивизиона','text'],['conf','Конференция','sel',[['west','Запад'],['east','Восток']]]],row:d=>`<b>${esc(d.name)}</b> <span class="badge">${CONF[d.conf]||''}</span> <span class="date">команд: ${D.teams.filter(t=>t.division===d.id).length}</span>`,def:()=>({conf:'west'})},
  matches:{title:'Матчи',fields:[['date','Дата','date'],['time','Время','time'],['home','Хозяева','team'],['away','Гости','team'],['status','Статус','sel',[['scheduled','Анонс'],['final','Завершён']]],['hs','Голы хозяев','number'],['as','Голы гостей','number'],['ot','Овертайм / буллиты','sel',[[false,'Нет'],[true,'Да']]]],row:m=>`<span class="date">${fdate(m.date)}</span> ${esc(T(m.home).short)} ${m.status==='final'?esc(m.hs)+':'+esc(m.as):'vs'} ${esc(T(m.away).short)}`,def:()=>({time:'18:00',status:'scheduled',ot:false,date:new Date().toISOString().slice(0,10)})},
  news:{title:'Новости',fields:[['date','Дата','date'],['title','Заголовок','text'],['text','Текст','area']],row:n=>`<span class="date">${fdate(n.date)}</span> <b>${esc(n.title)}</b>`,def:()=>({date:new Date().toISOString().slice(0,10)})},
  players:{title:'Игроки',fields:[['name','Имя','text'],['team','Клуб','team'],['pos','Позиция','sel',[['Нап','Нападающий'],['Защ','Защитник'],['Врт','Вратарь']]],['num','Номер','number'],['gp','Игры','number'],['g','Голы','number'],['a','Передачи','number']],row:p=>`<b>${esc(p.name)}</b> <span class="date">${esc(T(p.team).name)} · №${esc(p.num)}</span>`,def:()=>({pos:'Нап',gp:0,g:0,a:0})}
@@ -123,12 +156,20 @@ function openForm(kind,item){
  const f=sc.fields.map(([k,l,t,o])=>{
   let inp;const val=v[k]??'';
   if(t==='area')inp=`<textarea name="${k}" rows="4">${esc(val)}</textarea>`;
+  else if(t==='div')inp=`<select name="${k}"><option value="">— без дивизиона —</option>${['west','east'].flatMap(c=>D.divisions.filter(d=>d.conf===c).map(d=>`<option value="${esc(d.id)}" ${val===d.id?'selected':''}>${CONF[c]} · ${esc(d.name)}</option>`)).join('')}</select>`;
+  else if(t==='logo')inp=`<input type="hidden" name="${k}" id="logoval" value="${esc(safeImg(val))}"><div class="row"><div class="logoprev" id="logoprev">${safeImg(val)?`<img src="${esc(val)}" alt="">`:'нет'}</div><label class="btn">Загрузить<input type="file" id="logofile" accept="image/*" hidden></label><button type="button" class="sm del" id="logoclear">Убрать</button></div><div class="date">PNG, JPG или SVG — будет уменьшен до 160 px</div>`;
   else if(t==='team'||t==='sel'){const opts=t==='team'?teamOpts():o;inp=`<select name="${k}">${opts.map(([a,b])=>`<option value="${esc(a)}" ${String(val)===String(a)?'selected':''}>${esc(b)}</option>`).join('')}</select>`}
   else inp=`<input name="${k}" type="${t}" value="${esc(val)}">`;
   return `<label>${l}</label>${inp}`}).join('');
  const d=document.getElementById('dform');
  d.innerHTML=`<h3 style="margin-top:0">${isNew?'Добавить':'Изменить'}: ${sc.title.toLowerCase()}</h3>${f}<div class="row" style="margin-top:16px"><button class="pri" value="ok">Сохранить</button><button value="cancel" formnovalidate>Отмена</button></div>`;
  const dlg=document.getElementById('dlg');dlg.showModal();
+ const lf=document.getElementById('logofile');
+ if(lf){
+  const setLogo=u=>{document.getElementById('logoval').value=u;document.getElementById('logoprev').innerHTML=u?`<img src="${u}" alt="">`:'нет'};
+  lf.onchange=()=>{const f=lf.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const w0=im.naturalWidth||160,h0=im.naturalHeight||160,k=Math.min(1,160/Math.max(w0,h0)),w=Math.max(1,Math.round(w0*k)),h=Math.max(1,Math.round(h0*k));const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);setLogo(c.toDataURL('image/png'))};im.onerror=()=>toast('Не удалось прочитать изображение');im.src=fr.result};fr.readAsDataURL(f)};
+  document.getElementById('logoclear').onclick=()=>setLogo('');
+ }
  d.onsubmit=e=>{
   if(e.submitter?.value!=='ok')return;
   const fd=new FormData(d);sc.fields.forEach(([k,,t])=>{let x=fd.get(k);if(k==='ot')x=x==='true';else if(t==='number'&&x!=='')x=+x;v[k]=x});
@@ -144,10 +185,10 @@ function bindAdmin(){
  $('[data-logout]')?.addEventListener('click',()=>{authed=false;sessionStorage.removeItem('kvhl_auth');render()});
  $('[data-add]')?.addEventListener('click',()=>openForm(adminTab));
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openForm(adminTab,D[adminTab].find(i=>i.id===b.dataset.edit)));
- document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Удалить запись?')){D[adminTab]=D[adminTab].filter(i=>i.id!==b.dataset.del);if(adminTab==='teams'){D.matches=D.matches.filter(m=>m.home!==b.dataset.del&&m.away!==b.dataset.del);D.players=D.players.filter(p=>p.team!==b.dataset.del)}save();render()}});
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Удалить запись?')){D[adminTab]=D[adminTab].filter(i=>i.id!==b.dataset.del);if(adminTab==='divisions')D.teams.forEach(t=>{if(t.division===b.dataset.del)t.division=''});if(adminTab==='teams'){D.matches=D.matches.filter(m=>m.home!==b.dataset.del&&m.away!==b.dataset.del);D.players=D.players.filter(p=>p.team!==b.dataset.del)}save();render()}});
  $('#saveset')?.addEventListener('click',()=>{document.querySelectorAll('[data-set]').forEach(i=>D.settings[i.dataset.set]=i.value);save();render()});
  $('#exp')?.addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(D,null,2)],{type:'application/json'}));a.download='data.json';a.click()});
- $('#imp')?.addEventListener('change',e=>{const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j.teams)throw 0;D=j;save();render()}catch{toast('Неверный файл')}};r.readAsText(e.target.files[0])});
+ $('#imp')?.addEventListener('change',e=>{const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j.teams)throw 0;D=norm(j);save();render()}catch{toast('Неверный файл')}};r.readAsText(e.target.files[0])});
  $('#reset')?.addEventListener('click',()=>{if(confirm('Все данные будут заменены демо-данными. Продолжить?')){D=JSON.parse(JSON.stringify(DEFAULT));save();render()}});
 }
 
@@ -163,11 +204,12 @@ function render(){
  document.getElementById('foot').textContent=`© ${new Date().getFullYear()} ${D.settings.full} «${D.settings.name}» · ${D.settings.season}`;
  document.getElementById('app').innerHTML=r==='admin'?adminView():(views[r||'home']||views.home)();
  if(r==='admin')bindAdmin();
+ if(r==='standings')document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{stTab=b.dataset.st;render()});
  document.getElementById('dlg').close?.();
 }
 window.addEventListener('hashchange',render);
 /* первичная загрузка data.json из репозитория (если в браузере ещё нет своих данных) */
 (async()=>{
- if(!localStorage.getItem(KEY)){try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j.teams)D=j}}catch(e){}}
+ if(!localStorage.getItem(KEY)){try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j.teams)D=norm(j)}}catch(e){}}
  render();
 })();
