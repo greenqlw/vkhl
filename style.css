@@ -79,6 +79,6 @@ button[disabled]{opacity:.35;cursor:default}
 .err{color:#ccc;min-height:1.2em;margin:10px 0 0;font-size:14px}
 button[disabled]{opacity:.5;cursor:default}
 
-/* чёрно-белый режим: любые цвета команд и логотипов отображаются в градациях серого */
-.dot,.emb,.lg,.emb img,.logoprev img{filter:grayscale(1)}
+/* чёрно-белый режим: цвета команд без логотипа — серые; загруженные логотипы остаются цветными */
+.dot,.emb:not(:has(img)){filter:grayscale(1)}
 .badge.fin{color:#fff;border:1px solid #fff}
