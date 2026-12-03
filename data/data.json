@@ -7,289 +7,42 @@
  },
  "divisions": [
   {
-   "id": "d1",
-   "name": "Чуй",
-   "conf": "west"
+   "conf": "west",
+   "id": "azm5ub4",
+   "name": "Дивизион Боброва"
   },
   {
-   "id": "d2",
-   "name": "Тянь-Шань",
-   "conf": "east"
+   "conf": "west",
+   "id": "ejq4pw8",
+   "name": "Дивизион Тарасова"
+  },
+  {
+   "conf": "east",
+   "id": "d5f6ba7",
+   "name": "Дивизион Харламова"
+  },
+  {
+   "conf": "east",
+   "id": "vmg70qk",
+   "name": "Дивизион Чернышева"
   }
  ],
  "teams": [
   {
-   "id": "t1",
-   "name": "Барсы",
-   "city": "Бишкек",
-   "short": "БАР",
    "color": "#e63946",
-   "division": "d1",
-   "logo": ""
-  },
-  {
-   "id": "t2",
-   "name": "Снежные барсы",
-   "city": "Каракол",
-   "short": "СНБ",
-   "color": "#4cc9f0",
-   "division": "d2",
-   "logo": ""
-  },
-  {
-   "id": "t3",
-   "name": "Тулпар",
-   "city": "Ош",
-   "short": "ТУЛ",
-   "color": "#2ecc71",
-   "division": "d2",
-   "logo": ""
-  },
-  {
-   "id": "t4",
-   "name": "Алатау",
-   "city": "Токмок",
-   "short": "АЛА",
-   "color": "#f4a261",
-   "division": "d1",
-   "logo": ""
-  },
-  {
-   "id": "t5",
-   "name": "Иссык-Куль",
-   "city": "Чолпон-Ата",
-   "short": "ИКУ",
-   "color": "#4361ee",
-   "division": "d2",
-   "logo": ""
-  },
-  {
-   "id": "t6",
-   "name": "Ала-Тоо",
-   "city": "Нарын",
-   "short": "АЛТ",
-   "color": "#9b5de5",
-   "division": "d1",
-   "logo": ""
+   "division": "azm5ub4",
+   "logo": "logos/0k1gcwt-cc8161.png",
+   "id": "0k1gcwt",
+   "name": "Торпедо",
+   "city": "Нижний Новогород",
+   "short": "ТОР"
   }
  ],
- "matches": [
-  {
-   "id": "m1",
-   "date": "2026-11-20",
-   "time": "18:00",
-   "home": "t1",
-   "away": "t2",
-   "hs": 4,
-   "as": 2,
-   "ot": false,
-   "status": "final",
-   "res": "reg"
-  },
-  {
-   "id": "m2",
-   "date": "2026-11-22",
-   "time": "17:00",
-   "home": "t3",
-   "away": "t4",
-   "hs": 3,
-   "as": 2,
-   "ot": true,
-   "status": "final",
-   "res": "ot"
-  },
-  {
-   "id": "m3",
-   "date": "2026-11-25",
-   "time": "19:00",
-   "home": "t5",
-   "away": "t6",
-   "hs": 1,
-   "as": 5,
-   "ot": false,
-   "status": "final",
-   "res": "reg"
-  },
-  {
-   "id": "m4",
-   "date": "2026-11-28",
-   "time": "18:30",
-   "home": "t2",
-   "away": "t3",
-   "hs": 2,
-   "as": 3,
-   "ot": false,
-   "res": "so",
-   "status": "final"
-  },
-  {
-   "id": "m5",
-   "date": "2026-12-06",
-   "time": "18:00",
-   "home": "t4",
-   "away": "t1",
-   "hs": "",
-   "as": "",
-   "ot": false,
-   "status": "scheduled",
-   "res": "reg"
-  },
-  {
-   "id": "m6",
-   "date": "2026-12-08",
-   "time": "19:00",
-   "home": "t6",
-   "away": "t3",
-   "hs": "",
-   "as": "",
-   "ot": false,
-   "status": "scheduled",
-   "res": "reg"
-  },
-  {
-   "id": "m7",
-   "date": "2026-12-10",
-   "time": "17:30",
-   "home": "t2",
-   "away": "t5",
-   "hs": "",
-   "as": "",
-   "ot": false,
-   "status": "scheduled",
-   "res": "reg"
-  }
- ],
- "news": [
-  {
-   "id": "n1",
-   "date": "2026-11-29",
-   "title": "Старт нового сезона КВХЛ",
-   "text": "Лига открыла сезон 2026/27. Шесть команд поборются за главный трофей."
-  },
-  {
-   "id": "n2",
-   "date": "2026-11-26",
-   "title": "«Ала-Тоо» громит соперника",
-   "text": "Нарынская команда разгромила «Иссык-Куль» со счётом 5:1."
-  }
- ],
- "players": [
-  {
-   "id": "p1",
-   "name": "Артём Иванов",
-   "team": "t1",
-   "pos": "Нап",
-   "num": 17,
-   "gp": 4,
-   "g": 5,
-   "a": 3
-  },
-  {
-   "id": "p2",
-   "name": "Бек Сыдыков",
-   "team": "t3",
-   "pos": "Нап",
-   "num": 9,
-   "gp": 4,
-   "g": 3,
-   "a": 4
-  },
-  {
-   "id": "p3",
-   "name": "Руслан Каримов",
-   "team": "t6",
-   "pos": "Защ",
-   "num": 5,
-   "gp": 4,
-   "g": 2,
-   "a": 6
-  },
-  {
-   "id": "p4",
-   "name": "Данияр Омуров",
-   "team": "t2",
-   "pos": "Нап",
-   "num": 11,
-   "gp": 4,
-   "g": 4,
-   "a": 1
-  }
- ],
+ "matches": [],
+ "news": [],
+ "players": [],
  "table": {
   "mode": "manual",
-  "rows": [
-   {
-    "id": "t3",
-    "gp": 2,
-    "w": 0,
-    "ow": 1,
-    "sw": 1,
-    "l": 0,
-    "ol": 0,
-    "sl": 0,
-    "gd": 2,
-    "pts": 4
-   },
-   {
-    "id": "t6",
-    "gp": 1,
-    "w": 1,
-    "ow": 0,
-    "sw": 0,
-    "l": 0,
-    "ol": 0,
-    "sl": 0,
-    "gd": 4,
-    "pts": 3
-   },
-   {
-    "id": "t1",
-    "gp": 1,
-    "w": 1,
-    "ow": 0,
-    "sw": 0,
-    "l": 0,
-    "ol": 0,
-    "sl": 0,
-    "gd": 2,
-    "pts": 3
-   },
-   {
-    "id": "t4",
-    "gp": 1,
-    "w": 0,
-    "ow": 0,
-    "sw": 0,
-    "l": 0,
-    "ol": 1,
-    "sl": 0,
-    "gd": -1,
-    "pts": 1
-   },
-   {
-    "id": "t2",
-    "gp": 2,
-    "w": 0,
-    "ow": 0,
-    "sw": 0,
-    "l": 1,
-    "ol": 0,
-    "sl": 1,
-    "gd": -3,
-    "pts": 1
-   },
-   {
-    "id": "t5",
-    "gp": 1,
-    "w": 0,
-    "ow": 0,
-    "sw": 0,
-    "l": 1,
-    "ol": 0,
-    "sl": 0,
-    "gd": -4,
-    "pts": 0
-   }
-  ]
+  "rows": []
  }
 }
