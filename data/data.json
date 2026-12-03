@@ -36,6 +36,195 @@
    "name": "Торпедо",
    "city": "Нижний Новогород",
    "short": "ТОР"
+  },
+  {
+   "color": "#e63946",
+   "division": "azm5ub4",
+   "logo": "logos/9y9kl85-5ab4d2.png",
+   "id": "9y9kl85",
+   "name": "Спартак",
+   "city": "Москва",
+   "short": "СПР"
+  },
+  {
+   "color": "#e63946",
+   "division": "azm5ub4",
+   "logo": "logos/t56wzew-d9c0f6.png",
+   "id": "t56wzew",
+   "name": "СКА",
+   "city": "Санкт-Петербург",
+   "short": "СКА"
+  },
+  {
+   "color": "#e63946",
+   "division": "azm5ub4",
+   "logo": "logos/1n02062-e55bd8.png",
+   "id": "1n02062",
+   "name": "ХК Сочи",
+   "city": "Сочи",
+   "short": "СОЧИ"
+  },
+  {
+   "color": "#e63946",
+   "division": "azm5ub4",
+   "logo": "logos/g9hczhi-4ec259.png",
+   "id": "g9hczhi",
+   "name": "Лада",
+   "city": "Тольятти",
+   "short": "ЛАДА"
+  },
+  {
+   "color": "#e63946",
+   "division": "ejq4pw8",
+   "logo": "logos/qk73784-6a3291.png",
+   "id": "qk73784",
+   "name": "ЦСКА",
+   "city": "Москва",
+   "short": "ЦСКА"
+  },
+  {
+   "color": "#e63946",
+   "division": "ejq4pw8",
+   "logo": "logos/g3kuvcl-b7bbac.png",
+   "id": "g3kuvcl",
+   "name": "Локомотив",
+   "city": "Ярославль",
+   "short": "ЛОК"
+  },
+  {
+   "color": "#e63946",
+   "division": "ejq4pw8",
+   "logo": "logos/7l3t06p-30f032.png",
+   "id": "7l3t06p",
+   "name": "Северсталь",
+   "city": "Череповец",
+   "short": "СЕВ"
+  },
+  {
+   "color": "#e63946",
+   "division": "ejq4pw8",
+   "logo": "logos/n70appe-e8ebde.png",
+   "id": "n70appe",
+   "name": "Динамо М",
+   "city": "Москва",
+   "short": "ДИН"
+  },
+  {
+   "color": "#e63946",
+   "division": "ejq4pw8",
+   "logo": "logos/f8v3x8t-a44fc0.png",
+   "id": "f8v3x8t",
+   "name": "Динамо Мн",
+   "city": "Минск",
+   "short": "ДНМ"
+  },
+  {
+   "color": "#e63946",
+   "division": "ejq4pw8",
+   "logo": "logos/3ojd9yn-81a96d.png",
+   "id": "3ojd9yn",
+   "name": "Драконы",
+   "city": "Шанхай",
+   "short": "ШДР"
+  },
+  {
+   "color": "#e63946",
+   "division": "d5f6ba7",
+   "logo": "logos/pwav0j3-b7d17c.png",
+   "id": "pwav0j3",
+   "name": "Металлург Мг",
+   "city": "Магнитогорск",
+   "short": "ММГ"
+  },
+  {
+   "color": "#e63946",
+   "division": "d5f6ba7",
+   "logo": "logos/bsvad0m-9cbdb2.png",
+   "id": "bsvad0m",
+   "name": "Нефтехимик",
+   "city": "Нижнекамск",
+   "short": "НЕФ"
+  },
+  {
+   "color": "#e63946",
+   "division": "d5f6ba7",
+   "logo": "logos/txturm9-d00637.png",
+   "id": "txturm9",
+   "name": "Трактор",
+   "city": "Челябинск",
+   "short": "ТРК"
+  },
+  {
+   "color": "#e63946",
+   "division": "d5f6ba7",
+   "logo": "logos/3al282h-f3a93a.png",
+   "id": "3al282h",
+   "name": "Автомобилист",
+   "city": "Екатеринбург",
+   "short": "АВТ"
+  },
+  {
+   "color": "#e63946",
+   "division": "d5f6ba7",
+   "logo": "logos/2ypw24j-72ce6d.png",
+   "id": "2ypw24j",
+   "name": "Ак Барс",
+   "city": "Казань",
+   "short": "АКБ"
+  },
+  {
+   "color": "#e63946",
+   "division": "vmg70qk",
+   "logo": "logos/rd62gd2-391fe6.png",
+   "id": "rd62gd2",
+   "name": "Авангард",
+   "city": "Омск",
+   "short": "АВГ"
+  },
+  {
+   "color": "#e63946",
+   "division": "vmg70qk",
+   "logo": "logos/zrl2sh1-2d3239.png",
+   "id": "zrl2sh1",
+   "name": "Барыс",
+   "city": "Астана",
+   "short": "БАР"
+  },
+  {
+   "color": "#e63946",
+   "division": "vmg70qk",
+   "logo": "logos/6vt9zws-9d7eaa.png",
+   "id": "6vt9zws",
+   "name": "Салават Юлаев",
+   "city": "Уфа",
+   "short": "САЛ"
+  },
+  {
+   "color": "#e63946",
+   "division": "vmg70qk",
+   "logo": "logos/l6vxx55-bb3971.png",
+   "id": "l6vxx55",
+   "name": "Амур",
+   "city": "Хабаровск",
+   "short": "АМУР"
+  },
+  {
+   "color": "#e63946",
+   "division": "vmg70qk",
+   "logo": "logos/by8rzt6-4bc489.png",
+   "id": "by8rzt6",
+   "name": "Сибирь",
+   "city": "Новосибирск",
+   "short": "СИБ"
+  },
+  {
+   "color": "#e63946",
+   "division": "vmg70qk",
+   "logo": "logos/sppkn47-c252ae.png",
+   "id": "sppkn47",
+   "name": "Адмирал",
+   "city": "Владивосток",
+   "short": "АДМ"
   }
  ],
  "matches": [],
