@@ -1,8 +1,9 @@
 /* ============ ДАННЫЕ ============ */
-const KEY='kvhl_data_v1';
+const ADMIN=document.body.dataset.page==='admin';
+const FILE='data/data.json',CFG_KEY='kvhl_gh',DRAFT_KEY='kvhl_draft';
 const uid=()=>Math.random().toString(36).slice(2,9);
 const DEFAULT={
- settings:{name:'КВХЛ',full:'Хоккейная лига',tagline:'Хоккей — это наша страсть',season:'Сезон 2026/27',password:'admin'},
+ settings:{name:'КВХЛ',full:'Хоккейная лига',tagline:'Хоккей — это наша страсть',season:'Сезон 2026/27'},
  divisions:[{id:'d1',name:'Чуй',conf:'west'},{id:'d2',name:'Тянь-Шань',conf:'east'}],
  teams:[
   {id:'t1',name:'Барс',city:'Бишкек',short:'БАР',color:'#e63946',division:'d1',logo:''},
@@ -34,17 +35,85 @@ function norm(s){
  s.teams.forEach(t=>{if(t.logo===undefined)t.logo='';if(t.division===undefined)t.division=''});
  (s.matches||[]).forEach(m=>{if(!m.res)m.res=m.ot?'ot':'reg'});
  if(!s.table||!Array.isArray(s.table.rows))s.table={mode:'auto',rows:[]};
+ delete s.settings.password;
  return s}
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.teams)return norm(s)}catch(e){}return norm(JSON.parse(JSON.stringify(DEFAULT)))}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(D));toast()}catch(e){toast('Не удалось сохранить: память браузера заполнена')}}
-function toast(t='Сохранено'){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1400)}
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function load(){return norm(clone(DEFAULT))}
+function toast(t='Готово',bad){const e=document.getElementById('toast');e.textContent=t;e.classList.toggle('bad',!!bad);e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1400+t.length*45)}
+
+/* ---- GitHub: запись данных прямо в репозиторий (только админка) ---- */
+let cfg=null;try{cfg=JSON.parse(localStorage.getItem(CFG_KEY)||'null')}catch(e){}
+let dirty=false,pubBusy=false,baseSha=null,adminErr='',logoCache={};
+const rid=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const b64enc=s=>{const b=new TextEncoder().encode(s);let x='';for(let i=0;i<b.length;i+=0x8000)x+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(x)};
+const b64dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+async function gh(path,opt={}){
+ const r=await fetch('https://api.github.com/repos/'+cfg.repo+path,{cache:'no-store',...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+cfg.token,...(opt.headers||{})}});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok){if(r.status===401){logout(true);throw new Error('Токен не подошёл или истёк — войдите заново')}const e=new Error(j.message||'Ошибка '+r.status);e.status=r.status;throw e}
+ return j}
+const q=p=>'/contents/'+p.split('/').map(encodeURIComponent).join('/');
+async function readRemote(){
+ try{const j=await gh(q(FILE)+'?ref='+encodeURIComponent(cfg.branch));return{data:JSON.parse(b64dec(j.content)),sha:j.sha}}
+ catch(e){if(e.status===404)return{data:null,sha:null};throw e}}
+function readDraft(){try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');return d&&d.teams?d:null}catch(e){return null}}
+function clearDraft(){try{localStorage.removeItem(DRAFT_KEY)}catch(e){}}
+function writeDraft(){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(D))}catch(e){toast('Черновик не сохранён: память браузера заполнена',true)}}
+/* загрузить данные из репозитория (или поднять несохранённый черновик) */
+async function pull(useDraft){
+ const {data,sha}=await readRemote();baseSha=sha;
+ const dr=useDraft?readDraft():null;
+ if(dr){D=norm(dr);dirty=true;return}
+ D=norm(data&&data.teams?data:clone(DEFAULT));dirty=!sha;clearDraft();
+}
+/* вызывается после любой правки в админке */
+function save(){dirty=true;writeDraft();bar();toast('Изменено — нажмите «Опубликовать на сайт»')}
+async function dropFile(path){try{const j=await gh(q(path)+'?ref='+encodeURIComponent(cfg.branch));await gh(q(path),{method:'DELETE',body:JSON.stringify({message:'Удалить '+path,sha:j.sha,branch:cfg.branch})})}catch(e){}}
+const logoPaths=d=>new Set((d?.teams||[]).map(t=>t.logo).filter(u=>/^logos\//.test(u||'')));
+async function publish(){
+ if(pubBusy)return;pubBusy=true;bar();
+ try{
+  const cur=await readRemote();
+  if(cur.sha&&baseSha&&cur.sha!==baseSha&&!confirm('Данные на сайте изменились после того, как вы открыли админку (возможно, с другого устройства). Перезаписать их вашей версией?'))return;
+  for(const t of D.teams)if(/^data:image\//.test(t.logo||'')){
+   const path='logos/'+t.id+'-'+rid(3)+'.png';
+   await gh(q(path),{method:'PUT',body:JSON.stringify({message:'Логотип: '+t.name,content:t.logo.split(',')[1],branch:cfg.branch})});
+   logoCache[path]=t.logo;t.logo=path;writeDraft();
+  }
+  const content=b64enc(JSON.stringify(D,null,1)+'\n');let sha=cur.sha;
+  for(let i=0;;i++){
+   try{const r=await gh(q(FILE),{method:'PUT',body:JSON.stringify({message:'Обновление данных лиги',content,branch:cfg.branch,...(sha?{sha}:{})})});baseSha=r.content.sha;break}
+   catch(e){if(i<2&&(e.status===409||e.status===422)){sha=(await readRemote()).sha;continue}throw e}}
+  const keep=logoPaths(D);for(const p of logoPaths(cur.data))if(!keep.has(p))await dropFile(p);
+  dirty=false;clearDraft();
+  toast('Опубликовано! Сайт обновится через 1–2 минуты');
+ }catch(e){toast('Не удалось опубликовать: '+e.message,true)}
+ finally{pubBusy=false;bar();if(ADMIN)render()}
+}
+function logout(silent){
+ if(!silent&&dirty&&!confirm('Есть неопубликованные изменения, они пропадут. Выйти?'))return;
+ cfg=null;dirty=false;adminErr='';try{localStorage.removeItem(CFG_KEY)}catch(e){}clearDraft();if(ADMIN)render();bar();
+}
+async function discard(){
+ if(!confirm('Отменить все неопубликованные изменения и загрузить данные с сайта?'))return;
+ try{clearDraft();await pull(false);toast('Изменения отменены')}catch(e){toast(e.message,true)}render();bar();
+}
+function bar(){
+ let b=document.getElementById('pubbar');
+ if(!ADMIN||!cfg||!dirty){b&&b.remove();return}
+ if(!b){b=document.createElement('div');b.id='pubbar';b.className='pubbar';document.body.appendChild(b)}
+ b.innerHTML=`<span>● Есть неопубликованные изменения</span><button class="pri" id="pubbtn" ${pubBusy?'disabled':''}>${pubBusy?'Публикую…':'Опубликовать на сайт'}</button><button id="pubcancel" ${pubBusy?'disabled':''}>Отменить</button>`;
+ b.querySelector('#pubbtn').onclick=publish;b.querySelector('#pubcancel').onclick=discard;
+}
+window.addEventListener('beforeunload',e=>{if(ADMIN&&dirty){e.preventDefault();e.returnValue=''}});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const T=id=>D.teams.find(t=>t.id===id)||{name:'—',short:'—',color:'#555',city:''};
 const CONF={west:'Запад',east:'Восток'};
 const DV=id=>D.divisions.find(d=>d.id===id);
 const confOf=id=>DV(T(id).division)?.conf||'';
-const safeImg=u=>/^data:image\/(png|jpeg|webp|gif);base64,/.test(u||'')?u:'';
-const mark=(t,s=22)=>safeImg(t.logo)?`<img class="lg" src="${esc(t.logo)}" alt="" style="width:${s}px;height:${s}px">`:dot(t.color);
+const safeImg=u=>/^(data:image\/(png|jpeg|webp|gif);base64,|logos\/[\w.-]+$)/.test(u||'')?u:'';
+const logoSrc=u=>logoCache[u]||u;
+const mark=(t,s=22)=>safeImg(t.logo)?`<img class="lg" src="${esc(logoSrc(t.logo))}" alt="" style="width:${s}px;height:${s}px">`:dot(t.color);
 const fdate=d=>{if(!d)return'';const x=new Date(d+'T00:00');return isNaN(x)?d:x.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})};
 
 /* ============ ТУРНИРНАЯ ТАБЛИЦА ============ */
@@ -127,7 +196,7 @@ const views={
   return `<h2>Турнирная таблица</h2><div class="tabs">${tabs.map(([k,l])=>`<button class="${stTab===k?'on':''}" data-st="${k}">${l}</button>`).join('')}</div><div class="card">${body}<p class="date">И — игры, В — выигрыши, ВО — выигрыши в овертайме, ВБ — выигрыши по буллитам, П — проигрыши, ПО — проигрыши в овертайме, ПБ — проигрыши по буллитам, Ш — разница шайб, О — очки${D.table.mode==='auto'?' (авторасчёт: 3 за победу в основное время, 2 за победу в ОТ/по буллитам, 1 за поражение в ОТ/по буллитам)':''}</p></div>`;
  },
  teams(){
-  const card=t=>`<div class="card team"><div class="emb" style="background:${safeImg(t.logo)?'transparent':esc(t.color)}">${safeImg(t.logo)?`<img src="${esc(t.logo)}" alt="">`:esc(t.short)}</div><div><b style="font-size:18px">${esc(t.name)}</b><div class="date">${esc(t.city)}</div></div></div>`;
+  const card=t=>`<div class="card team"><div class="emb" style="background:${safeImg(t.logo)?'transparent':esc(t.color)}">${safeImg(t.logo)?`<img src="${esc(logoSrc(t.logo))}" alt="">`:esc(t.short)}</div><div><b style="font-size:18px">${esc(t.name)}</b><div class="date">${esc(t.city)}</div></div></div>`;
   const sec=(n,l)=>l.length?`${n?`<h3 class="gh">${esc(n)}</h3>`:''}<div class="grid g3">${l.map(card).join('')}</div>`:'';
   let out='';
   ['west','east'].forEach(c=>D.divisions.filter(d=>d.conf===c).forEach(d=>out+=sec(CONF[c]+' · '+d.name,D.teams.filter(t=>t.division===d.id))));
@@ -150,7 +219,7 @@ const SCHEMA={
  news:{title:'Новости',fields:[['date','Дата','date'],['title','Заголовок','text'],['text','Текст','area']],row:n=>`<span class="date">${fdate(n.date)}</span> <b>${esc(n.title)}</b>`,def:()=>({date:new Date().toISOString().slice(0,10)})},
  players:{title:'Игроки',fields:[['name','Имя','text'],['team','Клуб','team'],['pos','Позиция','sel',[['Нап','Нападающий'],['Защ','Защитник'],['Врт','Вратарь']]],['num','Номер','number'],['gp','Игры','number'],['g','Голы','number'],['a','Передачи','number']],row:p=>`<b>${esc(p.name)}</b> <span class="date">${esc(T(p.team).name)} · №${esc(p.num)}</span>`,def:()=>({pos:'Нап',gp:0,g:0,a:0})}
 };
-let adminTab='teams',authed=sessionStorage.getItem('kvhl_auth')==='1';
+let adminTab='teams';
 
 function fillFromMatches(){D.table.rows=autoStandings().map(({id,gp,w,ow,sw,l,ol,sl,gd,pts})=>({id,gp,w,ow,sw,l,ol,sl,gd,pts}))}
 function moveRow(i,d){const r=D.table.rows,j=i+d;if(j<0||j>=r.length)return;[r[i],r[j]]=[r[j],r[i]];save();render()}
@@ -164,16 +233,26 @@ function tableAdmin(){
  const rows=D.table.rows.map((r,i)=>`<tr><td>${i+1}</td><td class="l"><span class="team" style="gap:8px">${mark(T(r.id))}<b>${esc(T(r.id).name)}</b></span></td>${F.map(f=>`<td><input class="num" type="number" data-ri="${i}" data-f="${f}" value="${esc(r[f])}"></td>`).join('')}<td class="nowrap"><button class="sm" data-up="${i}" ${i?'':'disabled'}>▲</button> <button class="sm" data-down="${i}" ${i<n-1?'':'disabled'}>▼</button></td></tr>`).join('');
  return head+`<div class="card"><div class="tbl"><table><thead><tr><th>#</th><th class="l">Команда</th>${L.map(x=>`<th>${x}</th>`).join('')}<th>Порядок</th></tr></thead><tbody>${rows}</tbody></table></div><div class="row" style="margin-top:14px"><button data-recalc>Пересчитать И и О по В/ВО/ВБ/П/ПО/ПБ</button><button data-sortpts>Отсортировать по очкам</button><button data-fill>Заполнить из матчей</button></div></div>`;
 }
+function guessRepo(){const h=location.hostname,p=location.pathname.split('/').filter(Boolean);if(!h.endsWith('.github.io'))return'';return h.split('.')[0]+'/'+((p[0]&&!/\.html?$/.test(p[0]))?p[0]:h)}
 function adminView(){
- if(!authed)return `<h2>Вход в админ-панель</h2><div class="card" style="max-width:360px"><label>Пароль</label><input type="password" id="pw" autofocus><div class="row" style="margin-top:12px"><button class="pri" id="login">Войти</button></div><p class="date">Пароль по умолчанию: admin (смените в «Настройках»)</p></div>`;
+ if(!cfg)return `<h2>Вход в админ-панель</h2><div class="card login">
+  <p class="date" style="margin-top:0">Правки будут сохраняться прямо в ваш репозиторий на GitHub, а сайт обновится сам через 1–2 минуты. Для этого нужен токен доступа (создаётся один раз):</p>
+  <ol class="steps"><li>На GitHub откройте <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.</li>
+  <li>В «Repository access» выберите <b>Only select repositories</b> и отметьте только репозиторий этого сайта.</li>
+  <li>В «Permissions → Repository permissions → Contents» поставьте <b>Read and write</b>.</li>
+  <li>Скопируйте токен (начинается с <code>github_pat_</code>) и вставьте ниже. Он хранится только в этом браузере.</li></ol>
+  <label>Репозиторий <span class="date">(владелец/название, например ivan/kvhl)</span></label><input id="repo" placeholder="владелец/репозиторий" value="${esc(guessRepo())}">
+  <label>Токен</label><input type="password" id="pw" autocomplete="off">
+  <p class="err" id="lerr"></p><div class="row"><button class="pri" id="login">Войти</button></div></div>`;
+ if(adminErr)return `<h2>Админ-панель</h2><div class="card"><p class="err">${esc(adminErr)}</p><div class="row"><button class="pri" id="retry">Повторить</button><button data-logout>Выйти</button></div><p class="date">Пока данные не загружены с GitHub, редактирование отключено, чтобы случайно не затереть данные на сайте.</p></div>`;
  const tabs=Object.keys(SCHEMA).map(k=>`<button class="${adminTab===k?'on':''}" data-tab="${k}">${SCHEMA[k].title}</button>`).join('')+`<button class="${adminTab==='table'?'on':''}" data-tab="table">Таблица</button><button class="${adminTab==='settings'?'on':''}" data-tab="settings">Настройки</button><button data-logout style="margin-left:auto">Выйти</button>`;
  let body='';
  if(adminTab==='table')body=tableAdmin();
  else if(adminTab==='settings'){
   const s=D.settings;
-  body=`<div class="card"><div class="grid g3" style="gap:0 16px">${[['name','Короткое название'],['full','Полное название'],['tagline','Слоган'],['season','Сезон'],['password','Пароль админки']].map(([k,l])=>`<div><label>${l}</label><input data-set="${k}" value="${esc(s[k])}"></div>`).join('')}</div>
-  <div class="row" style="margin-top:16px"><button class="pri" id="saveset">Сохранить</button><button id="exp">⬇ Экспорт данных (JSON)</button><label class="btn" style="margin:0;color:var(--text)">⬆ Импорт<input type="file" id="imp" accept=".json" hidden></label><button class="del" id="reset">Сбросить к демо-данным</button></div>
-  <p class="date">Данные хранятся в браузере. Чтобы увидели все посетители, нажмите «Экспорт», положите файл <b>data.json</b> в репозиторий — сайт загрузит его при первом открытии.</p></div>`;
+  body=`<div class="card"><div class="grid g3" style="gap:0 16px">${[['name','Короткое название'],['full','Полное название'],['tagline','Слоган'],['season','Сезон']].map(([k,l])=>`<div><label>${l}</label><input data-set="${k}" value="${esc(s[k])}"></div>`).join('')}</div>
+  <div class="row" style="margin-top:16px"><button class="pri" id="saveset">Применить</button><button id="exp">⬇ Резервная копия (JSON)</button><label class="btn" style="margin:0;color:var(--text)">⬆ Импорт<input type="file" id="imp" accept=".json" hidden></label><button class="del" id="reset">Сбросить к демо-данным</button></div>
+  <p class="date">Изменения видны посетителям только после нажатия «Опубликовать на сайт» (кнопка внизу экрана). Данные лежат в файле <b>data/data.json</b> вашего репозитория: ${esc(cfg.repo)}.</p></div>`;
  }else{
   const sc=SCHEMA[adminTab],items=D[adminTab];
   body=`<div class="row" style="margin-bottom:10px"><button class="pri" data-add>+ Добавить</button></div><div class="card" style="padding:4px">${items.map(it=>`<div class="match" style="grid-template-columns:1fr auto"><div>${sc.row(it)}</div><div class="row"><button class="sm" data-edit="${it.id}">Изменить</button><button class="sm del" data-del="${it.id}">Удалить</button></div></div>`).join('')||'<div class="empty">Пусто</div>'}</div>`;
@@ -186,7 +265,7 @@ function openForm(kind,item){
   let inp;const val=v[k]??'';
   if(t==='area')inp=`<textarea name="${k}" rows="4">${esc(val)}</textarea>`;
   else if(t==='div')inp=`<select name="${k}"><option value="">— без дивизиона —</option>${['west','east'].flatMap(c=>D.divisions.filter(d=>d.conf===c).map(d=>`<option value="${esc(d.id)}" ${val===d.id?'selected':''}>${CONF[c]} · ${esc(d.name)}</option>`)).join('')}</select>`;
-  else if(t==='logo')inp=`<input type="hidden" name="${k}" id="logoval" value="${esc(safeImg(val))}"><div class="row"><div class="logoprev" id="logoprev">${safeImg(val)?`<img src="${esc(val)}" alt="">`:'нет'}</div><label class="btn">Загрузить<input type="file" id="logofile" accept="image/*" hidden></label><button type="button" class="sm del" id="logoclear">Убрать</button></div><div class="date">PNG, JPG или SVG — будет уменьшен до 160 px</div>`;
+  else if(t==='logo')inp=`<input type="hidden" name="${k}" id="logoval" value="${esc(safeImg(val))}"><div class="row"><div class="logoprev" id="logoprev">${safeImg(val)?`<img src="${esc(logoSrc(val))}" alt="">`:'нет'}</div><label class="btn">Загрузить<input type="file" id="logofile" accept="image/*" hidden></label><button type="button" class="sm del" id="logoclear">Убрать</button></div><div class="date">PNG, JPG или SVG — будет уменьшен до 160 px и сохранён в папку logos/ репозитория при публикации</div>`;
   else if(t==='team'||t==='sel'){const opts=t==='team'?teamOpts():o;inp=`<select name="${k}">${opts.map(([a,b])=>`<option value="${esc(a)}" ${String(val)===String(a)?'selected':''}>${esc(b)}</option>`).join('')}</select>`}
   else inp=`<input name="${k}" type="${t}" value="${esc(val)}">`;
   return `<label>${l}</label>${inp}`}).join('');
@@ -208,10 +287,21 @@ function openForm(kind,item){
 }
 function bindAdmin(){
  const $=s=>document.querySelector(s);
- $('#login')?.addEventListener('click',()=>{if($('#pw').value===D.settings.password){authed=true;sessionStorage.setItem('kvhl_auth','1');render()}else toast('Неверный пароль')});
+ $('#login')?.addEventListener('click',async()=>{
+  const btn=$('#login'),err=$('#lerr');err.textContent='';
+  const repo=$('#repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/$/,''),token=$('#pw').value.trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){err.textContent='Укажите репозиторий (владелец/название) и токен';return}
+  btn.disabled=true;btn.textContent='Проверяю…';cfg={repo,token,branch:'main'};
+  try{
+   const r=await gh('');if(!r.permissions||!r.permissions.push)throw new Error('У токена нет права записи: в Permissions → Contents выберите Read and write');
+   cfg.branch=r.default_branch;localStorage.setItem(CFG_KEY,JSON.stringify(cfg));adminErr='';await pull(true);render();bar();
+  }catch(x){err.textContent=x.status===404?'Репозиторий не найден или токен не имеет к нему доступа':x.message;cfg=null;try{localStorage.removeItem(CFG_KEY)}catch(e){}btn.disabled=false;btn.textContent='Войти'}
+ });
+ $('#pw')?.addEventListener('keydown',e=>{if(e.key==='Enter')$('#login').click()});
+ $('#retry')?.addEventListener('click',async()=>{try{adminErr='';await pull(true)}catch(e){adminErr=e.message}render();bar()});
  $('#pw')?.addEventListener('keydown',e=>{if(e.key==='Enter')$('#login').click()});
  document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{adminTab=b.dataset.tab;render()});
- $('[data-logout]')?.addEventListener('click',()=>{authed=false;sessionStorage.removeItem('kvhl_auth');render()});
+ document.querySelectorAll('[data-logout]').forEach(b=>b.onclick=()=>logout());
  $('[data-add]')?.addEventListener('click',()=>openForm(adminTab));
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openForm(adminTab,D[adminTab].find(i=>i.id===b.dataset.edit)));
  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(confirm('Удалить запись?')){D[adminTab]=D[adminTab].filter(i=>i.id!==b.dataset.del);if(adminTab==='divisions')D.teams.forEach(t=>{if(t.division===b.dataset.del)t.division=''});if(adminTab==='teams'){D.matches=D.matches.filter(m=>m.home!==b.dataset.del&&m.away!==b.dataset.del);D.players=D.players.filter(p=>p.team!==b.dataset.del)}save();render()}});
@@ -229,7 +319,6 @@ function bindAdmin(){
 }
 
 /* ============ РОУТЕР ============ */
-const ADMIN=document.body.dataset.page==='admin';
 const NAV=[['','Главная'],['matches','Матчи'],['standings','Таблица'],['teams','Клубы'],['players','Игроки'],['news','Новости']];
 function render(){
  const r=ADMIN?'admin':(location.hash.replace(/^#\/?/,'')||'');
@@ -244,8 +333,12 @@ function render(){
  document.getElementById('dlg').close?.();
 }
 window.addEventListener('hashchange',render);
-/* первичная загрузка data.json из репозитория (если в браузере ещё нет своих данных) */
+/* первичная загрузка */
 (async()=>{
- if(!localStorage.getItem(KEY)){try{const r=await fetch('data.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(j.teams)D=norm(j)}}catch(e){}}
+ if(ADMIN){
+  if(cfg){try{await pull(true)}catch(e){adminErr=e.message||'Не удалось загрузить данные с GitHub'}}
+  render();bar();return;
+ }
+ try{const r=await fetch(FILE+'?t='+Date.now(),{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.teams)D=norm(j)}}catch(e){}
  render();
 })();

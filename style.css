@@ -68,3 +68,13 @@ label.btn{display:inline-block;margin:0;color:var(--text)}
 .num{width:58px;padding:5px 6px;text-align:center}
 .nowrap{white-space:nowrap}
 button[disabled]{opacity:.35;cursor:default}
+/* публикация в GitHub */
+.pubbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;background:#1d2b4a;border:1px solid var(--ice);border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw}
+.pubbar span{font-weight:600;color:#ffd166}
+.toast.bad{background:var(--red);color:#fff}
+.toast{max-width:min(90vw,420px);bottom:84px}
+.login{max-width:560px}
+.steps{margin:0 0 14px;padding-left:20px;color:var(--muted);font-size:14px}
+.steps code{background:var(--bg);padding:1px 5px;border-radius:4px}
+.err{color:#ff6b78;min-height:1.2em;margin:10px 0 0;font-size:14px}
+button[disabled]{opacity:.5;cursor:default}
